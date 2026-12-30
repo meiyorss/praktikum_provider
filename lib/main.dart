@@ -4,6 +4,7 @@ import 'package:praktikum_provider_tugas/providers/task_provider.dart';
 import 'package:praktikum_provider_tugas/screens/task_screen.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
 }
 
@@ -13,7 +14,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => TaskProvider(),
+      create: (_) => TaskProvider()..loadTasks(),
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Daftar Tugas Mahasiswa',

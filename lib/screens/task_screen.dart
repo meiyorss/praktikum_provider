@@ -18,11 +18,11 @@ class _TaskScreenState extends State<TaskScreen> {
     super.dispose();
   }
 
-  void _submitTask() {
+  Future<void> _submitTask() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
 
-    context.read<TaskProvider>().addTask(text);
+    await context.read<TaskProvider>().addTask(text);
     _controller.clear();
   }
 
@@ -31,6 +31,35 @@ class _TaskScreenState extends State<TaskScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Daftar Tugas Mahasiswa'),
+        actions: [
+          Consumer<TaskProvider>(
+            builder: (context, provider, _) {
+              return TextButton.icon(
+                onPressed: provider.isSyncing
+                    ? null
+                    : () async {
+                        await provider.syncTasks();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Sinkronisasi selesai'),
+                          ),
+                        );
+                      },
+                icon: provider.isSyncing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync),
+                label: Text(
+                  provider.isSyncing ? 'Sync...' : 'Sinkronkan',
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -60,11 +89,13 @@ class _TaskScreenState extends State<TaskScreen> {
             builder: (context, provider, _) {
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Wrap(
+                  spacing: 16,
+                  runSpacing: 4,
                   children: [
                     Text('Selesai: ${provider.completedCount}'),
                     Text('Belum selesai: ${provider.pendingCount}'),
+                    Text('Belum tersinkron: ${provider.unsyncedCount}'),
                   ],
                 ),
               );
@@ -74,10 +105,16 @@ class _TaskScreenState extends State<TaskScreen> {
           Expanded(
             child: Consumer<TaskProvider>(
               builder: (context, provider, _) {
+                if (provider.isLoading) {
+                  return const Center(
+                    child: CircularProgressIndicator(),
+                  );
+                }
+
                 final tasks = provider.tasks;
                 if (tasks.isEmpty) {
                   return const Center(
-                    child: Text('Belum ada tugas.'),
+                    child: Text('Belum ada tugas di SQLite.'),
                   );
                 }
 
@@ -88,11 +125,7 @@ class _TaskScreenState extends State<TaskScreen> {
                     return ListTile(
                       leading: Checkbox(
                         value: task.isDone,
-                        onChanged: (_) {
-                          if (task.id != null) {
-                            provider.toggleTask(task.id!);
-                          }
-                        },
+                        onChanged: (_) => provider.toggleTask(task),
                       ),
                       title: Text(
                         task.title,
@@ -101,6 +134,19 @@ class _TaskScreenState extends State<TaskScreen> {
                               ? TextDecoration.lineThrough
                               : TextDecoration.none,
                         ),
+                      ),
+                      subtitle: Row(
+                        children: [
+                          Icon(
+                            task.isSynced ? Icons.cloud_done : Icons.cloud_off,
+                            size: 16,
+                            color: task.isSynced ? Colors.green : Colors.orange,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            task.isSynced ? 'Tersinkron' : 'Belum tersinkron',
+                          ),
+                        ],
                       ),
                       trailing: IconButton(
                         icon: const Icon(Icons.delete_outline),
